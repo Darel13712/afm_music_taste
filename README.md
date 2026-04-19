@@ -1,0 +1,2 @@
+# hybrid_afm_music
+The goal is to train a model on the Music4All dataset (listening history + song content features) and study which feature interactions are most important for different users by inspecting learned attention weights.
