@@ -26,6 +26,7 @@ Usage:
         --batch_size  8192
 """
 
+import os
 import sys
 import argparse
 from pathlib import Path
@@ -46,10 +47,14 @@ from afm_analyze_attention    import (
 )
 
 
+BASE       = Path(os.environ.get("AFM_BASE", Path(__file__).resolve().parent))
+DATA_DIR   = BASE / "data"
+OUTPUT_DIR = BASE / "output"
+
 DEFAULTS = dict(
-    checkpoint     = "output/checkpoints/best_model.pt",
-    history_path   = "data/userid_trackid_count.tsv",
-    output_dir     = "output/results",
+    checkpoint     = str(OUTPUT_DIR / "checkpoints" / "best_model.pt"),
+    history_path   = str(DATA_DIR / "userid_trackid_count.tsv"),
+    output_dir     = str(OUTPUT_DIR / "results"),
     min_listeners  = 10,    # drop songs with too few listeners (noisy means)
     batch_size     = 8192,
 )

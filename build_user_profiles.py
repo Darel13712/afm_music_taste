@@ -78,12 +78,17 @@ def main(args):
     if epoch_col is not None:
         feats = feats.rename(columns={epoch_col: 'epoch'})
         feats['epoch'] = feats['epoch'].astype(str).str.strip()
+    if lyrical_topic_col is not None:
+        feats = feats.rename(columns={lyrical_topic_col: 'topic_name'})
+        feats['topic_name'] = feats['topic_name'].astype(str).str.strip()
 
-    keep = ['song_id', 'genre', 'topic_name'] + (['epoch'] if epoch_col else [])
+    keep = (['song_id', 'genre']
+            + (['topic_name'] if lyrical_topic_col else [])
+            + (['epoch']      if epoch_col        else []))
     feats = feats[keep].drop_duplicates('song_id')
     print(f"[profiles] {len(feats):,} songs with features. "
           f"{feats['genre'].nunique()} distinct genres, "
-          f"{feats['topic_name'].nunique()} distinct lyrical topics, "
+          f"{feats['topic_name'].nunique() if lyrical_topic_col else 'no'} distinct lyrical topics, "
           f"{feats['epoch'].nunique() if epoch_col else 'no'} distinct eras"
           )
 

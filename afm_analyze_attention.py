@@ -19,6 +19,7 @@ from the dominant-feature argmax, because it answers a different question
 (instrumental vs. lyrical preference) than the content-dimension question.
 """
 
+import os
 import sys
 import argparse
 from pathlib import Path
@@ -39,7 +40,7 @@ from configs   import (
 # CONFIG
 # ===========================================================================
 
-BASE       = Path("/path/to/your/hybrid_afm_music")
+BASE       = Path(os.environ.get("AFM_BASE", Path(__file__).resolve().parent))
 DATA_DIR   = BASE / "data"
 OUTPUT_DIR = BASE / "output"
 
@@ -92,8 +93,9 @@ def load_checkpoint(path: str, device: torch.device):
         field_specs      = field_specs,
         embed_dim        = cfg["embed_dim"],
         attn_size        = cfg["attn_size"],
-        dropouts         = (cfg["attn_dropout"], cfg["output_dropout"]),
-        projector_hidden = cfg["projector_hidden"],
+        dropouts          = (cfg["attn_dropout"], cfg["output_dropout"]),
+        projector_hidden  = cfg["projector_hidden"],
+        use_collaborative = cfg.get("use_collaborative", False),
     ).to(device)
     model.load_state_dict(ckpt["model_state"])
     model.eval()

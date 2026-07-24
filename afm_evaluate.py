@@ -22,6 +22,7 @@ Notes
   candidate pool. Recall@K averages per-user.
 """
 
+import os
 import sys
 import argparse
 import time
@@ -42,7 +43,7 @@ from configs   import get_experiment
 # Defaults
 # ===========================================================================
 
-BASE       = Path("/path/to/your/hybrid_afm_music")
+BASE       = Path(os.environ.get("AFM_BASE", Path(__file__).resolve().parent))
 DATA_DIR   = BASE / "data"
 OUTPUT_DIR = BASE / "output"
 
@@ -86,14 +87,15 @@ def load_checkpoint(path: str, device: torch.device):
         field_specs      = field_specs,
         embed_dim        = cfg["embed_dim"],
         attn_size        = cfg["attn_size"],
-        dropouts         = (cfg["attn_dropout"], cfg["output_dropout"]),
-        projector_hidden = cfg["projector_hidden"],
+        dropouts          = (cfg["attn_dropout"], cfg["output_dropout"]),
+        projector_hidden  = cfg["projector_hidden"],
+        use_collaborative = cfg.get("use_collaborative", False),
     ).to(device)
     model.load_state_dict(ckpt["model_state"])
     model.eval()
     print(f"[eval] Experiment:    {experiment_name}")
     print(f"[eval] Checkpoint:    epoch {ckpt['epoch']}, val AUC = {ckpt['val_auc']:.5f}")
-    return model, cfg, field_specs, experiment_name
+    return model, cfg, field_specs, experiment_name, ckpt.get("epoch", "n/a")
 
 
 # ===========================================================================
@@ -285,7 +287,7 @@ def compute_ranking_metrics(
 
 def evaluate(args):
     device = get_device()
-    model, ckpt_cfg, field_specs, experiment_name = load_checkpoint(
+    model, ckpt_cfg, field_specs, experiment_name, ckpt_epoch = load_checkpoint(
         args.checkpoint, device,
     )
 
@@ -395,7 +397,7 @@ def evaluate(args):
     out_path = out_dir / f"test_metrics_{experiment_name}.csv"
     pd.DataFrame([{
         "experiment":           experiment_name,
-        "epoch":                ckpt_cfg.get("epoch", "n/a"),
+        "epoch":                ckpt_epoch,
         "auc_random_negs":      auc,
         f"HitRate@{K}":         metrics[f"HitRate@{K}"],
         f"Recall@{K}":          metrics[f"Recall@{K}"],

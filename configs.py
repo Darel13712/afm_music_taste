@@ -25,6 +25,7 @@ To add a new feature file: drop the .npy + .ids.npy pair in FEATURES_DIR
 and reference it in a spec.
 """
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Union
@@ -34,7 +35,7 @@ from typing import List, Optional, Union
 # Paths
 # ===========================================================================
 
-BASE         = Path("/path/to/your/hybrid_afm_music")
+BASE         = Path(os.environ.get("AFM_BASE", Path(__file__).resolve().parent))
 DATA_DIR     = BASE / "data"
 FEATURES_DIR = DATA_DIR # where .npy files live
 
@@ -145,14 +146,6 @@ EXPERIMENTS = {
         _cont("lyric",  "lyric.npy",  768),
         _cont("audio",  "muq_msd.npy",  1024)
     ],
-    "lyrics_vs_audio_no_popularity_with_collaborative": [
-        _derived("has_lyrics", derived_from="lyric"),
-        _cont("lyric",  "lyric.npy",  768),
-        _cont("audio",  "muq_msd.npy",  1024)
-    ]
-
-    
-    
 
     # ------------------------------------------------------------------
     # Categorical-only content: cheap cluster labels instead of

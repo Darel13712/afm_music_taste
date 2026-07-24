@@ -149,17 +149,21 @@ class HybridAFM(nn.Module):
         - each CategoricalSpec    → nn.Embedding
         - each ContinuousSpec     → ContinuousProjector
 
-    song is deliberately excluded from the embedding side.
+    song is excluded from the attention side by default, so collaborative
+    signal cannot leak into the attention weights. Set use_collaborative=True
+    to add an explicit (user, song) dot-product term to the logit — it feeds
+    the prediction but never the attention pairs.
     """
 
     def __init__(
         self,
-        field_dims:       Dict[str, int],    # keys: user, song, <cat_field>...
-        field_specs:      List[FieldSpec],
-        embed_dim:        int                  = 32,
-        attn_size:        int                  = 32,
-        dropouts:         Tuple[float, float]  = (0.0, 0.2),
-        projector_hidden: int                  = 64,
+        field_dims:        Dict[str, int],    # keys: user, song, <cat_field>...
+        field_specs:       List[FieldSpec],
+        embed_dim:         int                  = 32,
+        attn_size:         int                  = 32,
+        dropouts:          Tuple[float, float]  = (0.0, 0.2),
+        projector_hidden:  int                  = 64,
+        use_collaborative: bool                 = False,
     ):
         super().__init__()
         self.embed_dim    = embed_dim
@@ -175,11 +179,15 @@ class HybridAFM(nn.Module):
 
         # ---- Embedding side: user anchor ---------------------------------
         self.user_embedding = nn.Embedding(field_dims['user'], embed_dim)
-        
-        ##REMOVE NEXT LINE TO REMOVE SONG EMBEDDING
-        #self.song_embedding = nn.Embedding(field_dims['song'], embed_dim)
-        
         nn.init.xavier_uniform_(self.user_embedding.weight.data)
+
+        # ---- Optional collaborative term: (user, song) dot product -------
+        # Kept off the attention side on purpose; only added to the final
+        # logit when enabled.
+        self.use_collaborative = use_collaborative
+        if self.use_collaborative:
+            self.song_embedding = nn.Embedding(field_dims['song'], embed_dim)
+            nn.init.xavier_uniform_(self.song_embedding.weight.data)
 
         # ---- Per-field embedding modules ---------------------------------
         # ModuleDict keyed by field name. Categorical → Embedding;
@@ -279,13 +287,15 @@ class HybridAFM(nn.Module):
     # ----------------------------------------------------------------------
     def forward(self, cat_x: torch.Tensor, cont_x: torch.Tensor) -> torch.Tensor:
         all_emb = self._get_all_embeddings(cat_x, cont_x)
-        
-        #THE FOLLOWING THREE LINES ARE NOT NECESSARY IF WITHOUT COLLABORATIVE SIGNAL
-        #song_emb = self.song_embedding(cat_x[:, 1])  # (B, D)
-        #user_emb_flat = self.user_embedding(cat_x[:, 0])  # (B, D)
-        #us_interaction = (user_emb_flat * song_emb).sum(dim=-1, keepdim=True)  # (B, 1)
-        ## IN ORDER TO REMOVE COLLABORATIVE SIGNAL REMOVE us_interaction 
-        logit   = self.linear(self._linear_input(cat_x)) + self.afm(all_emb) # + us_interaction
+        logit   = self.linear(self._linear_input(cat_x)) + self.afm(all_emb)
+
+        if self.use_collaborative:
+            user_emb_flat  = self.user_embedding(cat_x[:, 0])            # (B, D)
+            song_emb       = self.song_embedding(cat_x[:, 1])           # (B, D)
+            us_interaction = (user_emb_flat * song_emb).sum(dim=-1,
+                                                            keepdim=True)  # (B, 1)
+            logit = logit + us_interaction
+
         return torch.sigmoid(logit.squeeze(1))
 
     def get_attention_weights(self, cat_x: torch.Tensor,

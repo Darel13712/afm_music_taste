@@ -10,6 +10,7 @@ saved into the checkpoint so the analysis script can reconstruct the
 exact field set later.
 """
 
+import os
 import sys
 import argparse
 import time
@@ -30,7 +31,7 @@ from configs   import get_experiment, list_experiments
 # CONFIG  (non-experiment-specific defaults)
 # ===========================================================================
 
-BASE       = Path("/path/to/your/hybrid_afm_music")
+BASE       = Path(os.environ.get("AFM_BASE", Path(__file__).resolve().parent))
 DATA_DIR   = BASE / "data"
 OUTPUT_DIR = BASE / "output"
 
@@ -45,11 +46,12 @@ DEFAULTS = dict(
     min_count             = 2,
     min_user_interactions = 50,
 
-    embed_dim        = 32,
-    attn_size        = 32,
-    attn_dropout     = 0.0,
-    output_dropout   = 0.2,
-    projector_hidden = 64,
+    embed_dim         = 32,
+    attn_size         = 32,
+    attn_dropout      = 0.0,
+    output_dropout    = 0.2,
+    projector_hidden  = 64,
+    use_collaborative = False,
 
     lr           = 1e-3,
     weight_decay = 1e-6,
@@ -146,8 +148,9 @@ def train(cfg: dict):
         field_specs      = spec_order,
         embed_dim        = cfg["embed_dim"],
         attn_size        = cfg["attn_size"],
-        dropouts         = (cfg["attn_dropout"], cfg["output_dropout"]),
-        projector_hidden = cfg["projector_hidden"],
+        dropouts          = (cfg["attn_dropout"], cfg["output_dropout"]),
+        projector_hidden  = cfg["projector_hidden"],
+        use_collaborative = cfg["use_collaborative"],
     ).to(device)
 
     n_params = sum(p.numel() for p in model.parameters())
@@ -231,6 +234,11 @@ def parse_args() -> dict:
     p.add_argument("--attn_dropout",      type=float, default=DEFAULTS["attn_dropout"])
     p.add_argument("--output_dropout",    type=float, default=DEFAULTS["output_dropout"])
     p.add_argument("--projector_hidden",  type=int,   default=DEFAULTS["projector_hidden"])
+    p.add_argument("--use_collaborative", action="store_true",
+                   default=DEFAULTS["use_collaborative"],
+                   help="Add an explicit (user, song) dot-product term to the "
+                        "logit. Off by default so attention reflects content "
+                        "only (no collaborative-filtering leakage).")
     p.add_argument("--lr",                type=float, default=DEFAULTS["lr"])
     p.add_argument("--weight_decay",      type=float, default=DEFAULTS["weight_decay"])
     p.add_argument("--batch_size",        type=int,   default=DEFAULTS["batch_size"])

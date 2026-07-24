@@ -1,0 +1,8 @@
+# Runtime dependencies for the Hybrid Music AFM.
+# Install with:  pip install -r requirements.txt
+torch
+numpy
+pandas
+scikit-learn
+scipy          # used indirectly by pandas' Spearman correlation in build_user_profiles.py
+psutil         # memory diagnostics during attention analysis
